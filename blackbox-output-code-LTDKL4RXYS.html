@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò Chơi An Toàn Giao Thông 3D</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f0f0f0; text-align: center; }
+        #start-screen { display: block; padding: 20px; }
+        #game-screen { display: none; position: relative; }
+        #controls { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; justify-content: space-around; }
+        button { padding: 10px 20px; font-size: 16px; margin: 5px; }
+        #score { position: absolute; top: 10px; right: 10px; background: white; padding: 5px; border-radius: 5px; }
+        canvas { width: 100%; height: 100vh; }
+    </style>
+</head>
+<body>
+    <!-- Màn hình bắt đầu -->
+    <div id="start-screen">
+        <h1>Trò Chơi An Toàn Giao Thông 3D</h1>
+        <p>Nhập tuổi của bạn để bắt đầu:</p>
+        <input type="number" id="age-input" min="5" max="25" placeholder="Tuổi (5-25)">
+        <button id="start-btn">Bắt Đầu</button>
+        <div id="vehicle-selection" style="display: none;">
+            <p>Chọn phương tiện (dựa trên tuổi):</p>
+            <select id="vehicle-select">
+                <!-- Tự động điền dựa trên tuổi -->
+            </select>
+            <button id="play-btn">Chơi</button>
+        </div>
+    </div>
+
+    <!-- Màn hình trò chơi -->
+    <div id="game-screen">
+        <div id="score">Điểm: 0 | Vi phạm: 0</div>
+        <div id="controls">
+            <button id="left-btn">Rẽ Trái</button>
+            <button id="right-btn">Rẽ Phải</button>
+            <button id="brake-btn">Phanh</button>
+            <button id="horn-btn">Còi</button>
+        </div>
+    </div>
+
+    <!-- Three.js cho 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let age, vehicle, score = 0, violations = 0;
+        const vehicles = {
+            'under10': ['Đi bộ', 'Xe đạp trẻ em'],
+            '10-13': ['Xe đạp', 'Xe đạp điện tốc độ thấp'],
+            '14-15': ['Xe đạp điện'],
+            '16-17': ['Xe máy điện', 'Xe máy dưới 50cc'],
+            '18+': ['Xe máy trên 50cc', 'Ô tô']
+        };
+
+        // Màn hình bắt đầu
+        document.getElementById('start-btn').addEventListener('click', () => {
+            age = parseInt(document.getElementById('age-input').value);
+            if (isNaN(age) || age < 5 || age > 25) {
+                alert('Vui lòng nhập tuổi hợp lệ (5-25)!');
+                return;
+            }
+            let category;
+            if (age < 10) category = 'under10';
+            else if (age <= 13) category = '10-13';
+            else if (age <= 15) category = '14-15';
+            else if (age <= 17) category = '16-17';
+            else category = '18+';
+
+            const select = document.getElementById('vehicle-select');
+            select.innerHTML = '';
+            vehicles[category].forEach(v => {
+                const option = document.createElement('option');
+                option.value = v;
+                option.textContent = v;
+                select.appendChild(option);
+            });
+            document.getElementById('vehicle-selection').style.display = 'block';
+        });
+
+        document.getElementById('play-btn').addEventListener('click', () => {
+            vehicle = document.getElementById('vehicle-select').value;
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            startGame();
+        });
+
+        // Trò chơi 3D đơn giản
+        function startGame() {
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('game-screen').appendChild(renderer.domElement);
+
+            // Môi trường cơ bản: Đường phố low-poly
+            const roadGeometry = new THREE.PlaneGeometry(10, 100);
+            const roadMaterial = new THREE.MeshBasicMaterial({ color: 0x333333 });
+            const road = new THREE.Mesh(roadGeometry, roadMaterial);
+            road.rotation.x = -Math.PI / 2;
+            scene.add(road);
+
+            // Phương tiện người chơi (hình hộp đơn giản)
+            const playerGeometry = new THREE.BoxGeometry(1, 0.5, 2);
+            const playerMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+            const player = new THREE.Mesh(playerGeometry, playerMaterial);
+            player.position.z = 5;
+            scene.add(player);
+
+            // Xe cộ khác (mô phỏng)
+            const carGeometry = new THREE.BoxGeometry(1, 0.5, 2);
+            const carMaterial = new THREE.MeshBasicMaterial({ color: 0x0000ff });
+            const car = new THREE.Mesh(carGeometry, carMaterial);
+            car.position.z = -10;
+            scene.add(car);
+
+            camera.position.set(0, 5, 10);
+            camera.lookAt(0, 0, 0);
+
+            // Tình huống ngẫu nhiên (đơn giản)
+            let situation = 'Đèn xanh nhưng ùn tắc';
+            setInterval(() => {
+                const situations = ['Đèn xanh nhưng ùn tắc', 'Qua đường tại vạch kẻ', 'Biển cấm rẽ trái'];
+                situation = situations[Math.floor(Math.random() * situations.length)];
+                console.log('Tình huống: ' + situation); // Hiển thị trong console, có thể thêm UI
+            }, 5000);
+
+            // Điều khiển cảm ứng
+            document.getElementById('left-btn').addEventListener('click', () => {
+                player.position.x -= 1;
+                checkViolation('Rẽ trái');
+            });
+            document.getElementById('right-btn').addEventListener('click', () => {
+                player.position.x += 1;
+                checkViolation('Rẽ phải');
+            });
+            document.getElementById('brake-btn').addEventListener('click', () => {
+                player.position.z += 0.5; // Phanh
+                score += 10;
+                updateScore();
+            });
+            document.getElementById('horn-btn').addEventListener('click', () => {
+                alert('Còi!'); // Mô phỏng
+            });
+
+            // Chấm điểm (AI mô phỏng)
+            function checkViolation(action) {
+                if (situation.includes('cấm rẽ trái') && action === 'Rẽ trái') {
+                    violations++;
+                    alert('Vi phạm: Rẽ trái sai luật! Điều luật: Luật Giao thông Đường bộ.');
+                } else {
+                    score += 5;
+                }
+                updateScore();
+            }
+
+            function updateScore() {
+                document.getElementById('score').textContent = `Điểm: ${score} | Vi phạm: ${violations}`;
+                if (violations > 3) {
+                    alert('Trò chơi kết thúc! Bạn cần rèn luyện thêm.');
+                    location.reload();
+                }
+            }
+
+            // Render vòng lặp
+            function animate() {
+                requestAnimationFrame(animate);
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+    </script>
+</body>
+</html>
